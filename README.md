@@ -12,8 +12,9 @@ BeautySalon.slnx
 │   ├── BeautySalon.Application/               # CRUD-сервисы и аналитика
 │   ├── BeautySalon.Infrastructure.PostgreSql/ # EF Core, PostgreSQL, репозитории, миграции и начальные данные
 │   ├── BeautySalon.Infrastructure.InMemory/   # InMemory-репозитории и начальные данные
-│   ├── BeautySalon.Api/                       # REST-контроллеры, Swagger, обработка ошибок и RabbitMQ
-│   ├── BeautySalon.AppHost/                   # Оркестрация PostgreSQL, RabbitMQ и API через Aspire
+│   ├── BeautySalon.Api/                       # REST-контроллеры, Swagger, обработка ошибок и RabbitMQ-консьюмер
+│   ├── BeautySalon.Generator/                 # Отдельное приложение-генератор и RabbitMQ-продюсер
+│   ├── BeautySalon.AppHost/                   # Оркестрация PostgreSQL, RabbitMQ, API и генератора через Aspire
 │   └── BeautySalon.ServiceDefaults/           # Общие настройки сервисов и health checks
 └── tests/
     └── BeautySalon.Tests/                     # Unit- и интеграционные тесты
@@ -21,7 +22,7 @@ BeautySalon.slnx
 
 `Domain` содержит сущности `Customer`, `Specialist`, `BeautyService`, `Booking` и интерфейсы репозиториев. `Application` реализует прикладную логику, `Infrastructure.PostgreSql` — хранение данных через Entity Framework Core, `Infrastructure.InMemory` предоставляет дополнительную реализацию CRUD и аналитических репозиториев с хранением данных в памяти, а `Api` предоставляет HTTP-интерфейс.
 
-Строка подключения к PostgreSQL и параметры RabbitMQ передаются в API из Aspire. Миграции и начальные данные применяются при запуске приложения.
+Строка подключения к PostgreSQL передаётся в API из Aspire, а параметры RabbitMQ — в API и генератор. Миграции и начальные данные применяются при запуске API.
 
 ## REST API
 
@@ -42,7 +43,11 @@ BeautySalon.slnx
 
 Entity Framework Core работает с PostgreSQL через `AddNpgsqlDbContext` и конфигурацию, переданную Aspire. Миграции применяются автоматически при запуске API; начальные данные задаются через `HasData`.
 
-При изменении сущностей приложение публикует события в RabbitMQ. Параметры подключения к брокеру также передаются через Aspire.
+При изменении сущностей API публикует события CRUD-операций в RabbitMQ. Кроме этого, отдельное приложение `BeautySalon.Generator` генерирует контракты `BookingGenerationContract` с данными новых записей на услуги и отправляет их в очередь `beautysalon.generated-bookings`.
+
+API содержит отдельный фоновый консьюмер `GeneratedBookingConsumer`. Он получает контракты из очереди, создаёт записи через PostgreSQL-репозиторий и подтверждает сообщение RabbitMQ только после успешного сохранения. При ошибке сохранения сообщение возвращается в очередь для повторной обработки. 
+
+Генератор и API запускаются через Aspire. Интервал генерации задаётся параметром `Generation__IntervalSeconds` в AppHost (по умолчанию — 5 секунд). Подключение к брокеру повторяется при временной недоступности.
 
 ## Обработка ошибок и логирование
 
