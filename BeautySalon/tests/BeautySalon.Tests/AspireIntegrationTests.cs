@@ -151,6 +151,37 @@ public sealed class AspireIntegrationTests(AspireIntegrationFixture fixture)
     }
 
     /// <summary>
+    /// Проверка получения сгенерированных контрактов и сохранения записей в PostgreSQL
+    /// </summary>
+    [Fact]
+    public async Task GeneratorPublishesBookingsThatAreStoredInPostgreSql()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+        await using NpgsqlConnection connection = await OpenDatabaseConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM \"Bookings\"", connection);
+
+        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        long bookingCount = 0;
+
+        while (DateTimeOffset.UtcNow < deadline && bookingCount <= 10)
+        {
+            bookingCount = (long)(await command.ExecuteScalarAsync(cancellationToken)
+                ?? throw new InvalidOperationException(
+                    "Не удалось получить количество записей."));
+
+            if (bookingCount <= 10)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+            }
+        }
+
+        Assert.True(bookingCount > 10,
+            "Генератор не передал новую запись в API через RabbitMQ за отведённое время.");
+    }
+
+    /// <summary>
     /// Проверка создания, получения, изменения и удаления клиента
     /// </summary>
     [Fact]

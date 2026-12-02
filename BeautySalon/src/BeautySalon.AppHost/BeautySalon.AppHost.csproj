@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../BeautySalon.Api/BeautySalon.Api.csproj" />
+    <ProjectReference Include="../BeautySalon.Generator/BeautySalon.Generator.csproj" />
   </ItemGroup>
 </Project>

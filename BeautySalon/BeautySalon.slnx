@@ -8,6 +8,7 @@
     <Project Path="src/BeautySalon.Infrastructure.InMemory/BeautySalon.Infrastructure.InMemory.csproj" />
   </Folder>
   <Project Path="src/BeautySalon.Api/BeautySalon.Api.csproj" />
+  <Project Path="src/BeautySalon.Generator/BeautySalon.Generator.csproj" />
   <Project Path="src/BeautySalon.AppHost/BeautySalon.AppHost.csproj" />
   <Project Path="tests/BeautySalon.Tests/BeautySalon.Tests.csproj" />
 </Solution>
