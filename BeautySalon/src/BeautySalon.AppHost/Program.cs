@@ -37,6 +37,12 @@ var api = builder.AddProject<Projects.BeautySalon_Api>("api")
     .WaitFor(database)
     .WaitFor(messaging);
 
+builder.AddProject<Projects.BeautySalon_Generator>("generator")
+    .WithReference(messaging)
+    .WithEnvironment("Generation__IntervalSeconds", "5")
+    .WaitFor(messaging)
+    .WaitFor(api);
+
 builder.Build().Run();
 
 internal static class AppHostDefaults
