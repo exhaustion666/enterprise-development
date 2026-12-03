@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddNpgsqlDbContext<BeautySalonDbContext>("beautysalon");
 builder.AddRabbitMQClient("messaging", settings => settings.DisableAutoActivation = false);
+builder.Services.AddHostedService<GeneratedBookingConsumer>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>

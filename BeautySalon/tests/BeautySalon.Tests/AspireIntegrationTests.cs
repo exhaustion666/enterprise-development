@@ -156,28 +156,31 @@ public sealed class AspireIntegrationTests(AspireIntegrationFixture fixture)
     [Fact]
     public async Task GeneratorPublishesBookingsThatAreStoredInPostgreSql()
     {
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
 
-        await using NpgsqlConnection connection = await OpenDatabaseConnectionAsync(cancellationToken);
+        await using var connection = await OpenDatabaseConnectionAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
             "SELECT COUNT(*) FROM \"Bookings\"", connection);
 
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(30);
-        long bookingCount = 0;
+        var initialBookingCount = (long)(await command.ExecuteScalarAsync(cancellationToken)
+            ?? throw new InvalidOperationException(
+                "Не удалось получить начальное количество записей."));
 
-        while (DateTimeOffset.UtcNow < deadline && bookingCount <= 10)
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        var currentBookingCount = initialBookingCount;
+
+        while (DateTimeOffset.UtcNow < deadline
+            && currentBookingCount <= initialBookingCount)
         {
-            bookingCount = (long)(await command.ExecuteScalarAsync(cancellationToken)
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+
+            currentBookingCount = (long)(await command.ExecuteScalarAsync(cancellationToken)
                 ?? throw new InvalidOperationException(
                     "Не удалось получить количество записей."));
-
-            if (bookingCount <= 10)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
-            }
         }
 
-        Assert.True(bookingCount > 10,
+        Assert.True(
+            currentBookingCount > initialBookingCount,
             "Генератор не передал новую запись в API через RabbitMQ за отведённое время.");
     }
 
