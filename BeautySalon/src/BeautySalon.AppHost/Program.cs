@@ -38,10 +38,11 @@ var api = builder.AddProject<Projects.BeautySalon_Api>("api")
     .WaitFor(messaging);
 
 builder.AddProject<Projects.BeautySalon_Generator>("generator")
+    .WithReference(api)
     .WithReference(messaging)
     .WithEnvironment("Generation__IntervalSeconds", "5")
-    .WaitFor(messaging)
-    .WaitFor(api);
+    .WaitFor(api)
+    .WaitFor(messaging);
 
 builder.Build().Run();
 
