@@ -23,21 +23,20 @@ public sealed class BookingGeneratorService(
     /// <summary>
     /// Запускает непрерывную генерацию записей
     /// </summary>
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
 
-        var customerIds = new List<int>();
-        var specialistIds = new List<int>();
-        var beautyServiceIds = new List<int>();
+        logger.LogInformation("Генератор записей запущен");
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                customerIds = await apiClient.GetCustomerIdsAsync(stoppingToken);
-                specialistIds = await apiClient.GetSpecialistIdsAsync(stoppingToken);
-                beautyServiceIds = await apiClient.GetBeautyServiceIdsAsync(stoppingToken);
+                var customerIds = await apiClient.GetCustomerIdsAsync(stoppingToken);
+                var specialistIds = await apiClient.GetSpecialistIdsAsync(stoppingToken);
+                var beautyServiceIds = await apiClient.GetBeautyServiceIdsAsync(stoppingToken);
 
                 if (customerIds.Count == 0 ||
                     specialistIds.Count == 0 ||
@@ -47,7 +46,20 @@ public sealed class BookingGeneratorService(
                         "API вернул пустой список клиентов, специалистов или услуг");
                 }
 
-                break;
+                logger.LogInformation(
+                    "Получены ID: клиенты [{Customers}], специалисты [{Specialists}], услуги [{Services}]",
+                    string.Join(", ", customerIds),
+                    string.Join(", ", specialistIds),
+                    string.Join(", ", beautyServiceIds));
+
+                var contract = GenerateContract(
+                    customerIds,
+                    specialistIds,
+                    beautyServiceIds);
+
+                await producer.PublishAsync(contract, stoppingToken);
+
+                await Task.Delay(_generationInterval, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -57,58 +69,10 @@ public sealed class BookingGeneratorService(
             {
                 logger.LogWarning(
                     exception,
-                    "Не удалось получить данные из API. Повтор через {Delay} с",
+                    "Ошибка генерации или отправки записи. Повтор через {Delay} с",
                     _retryDelay.TotalSeconds);
 
                 await Task.Delay(_retryDelay, stoppingToken);
-            }
-        }
-
-        logger.LogInformation(
-            "Получены данные из API: клиентов — {Customers}, специалистов — {Specialists}, услуг — {Services}",
-            customerIds.Count,
-            specialistIds.Count,
-            beautyServiceIds.Count);
-
-        logger.LogInformation(
-            "Генератор записей запущен. Интервал генерации: {Interval} с",
-            _generationInterval.TotalSeconds);
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            var contract = GenerateContract(
-                customerIds,
-                specialistIds,
-                beautyServiceIds);
-
-            var published = false;
-
-            while (!published && !stoppingToken.IsCancellationRequested)
-            {
-                try
-                {
-                    await producer.PublishAsync(contract, stoppingToken);
-                    published = true;
-                }
-                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning(
-                        exception,
-                        "Не удалось отправить запись {MessageId}. Повтор через {Delay} с",
-                        contract.MessageId,
-                        _retryDelay.TotalSeconds);
-
-                    await Task.Delay(_retryDelay, stoppingToken);
-                }
-            }
-
-            if (published && !stoppingToken.IsCancellationRequested)
-            {
-                await Task.Delay(_generationInterval, stoppingToken);
             }
         }
     }
